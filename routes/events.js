@@ -1,5 +1,6 @@
 import express from "express";
 import * as z from "zod";
+import { isOfficerOf, readId } from "../lib/helpers.js";
 import prisma from "../lib/prisma.js";
 import requireAuth from "../middleware/auth.js";
 import validate from "../middleware/validation.js";
@@ -43,18 +44,6 @@ const eventInclude = {
   club: { select: { id: true, name: true } },
   _count: { select: { registrations: true } },
 };
-
-function readId(req) {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id) || id < 1) {
-    return null;
-  }
-  return id;
-}
-
-function isOfficerOf(user, clubId) {
-  return user.role === "officer" && user.clubId === clubId;
-}
 
 router.get("/", async (req, res) => {
   const where = {};
