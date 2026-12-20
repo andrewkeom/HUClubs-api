@@ -14,6 +14,13 @@ const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
 
+app.use((req, res, next) => {
+  res.on("finish", () => {
+    console.log(req.method, req.originalUrl, res.statusCode);
+  });
+  next();
+});
+
 app.use("/auth", auth);
 app.use("/clubs", clubs);
 app.use("/events", events);
