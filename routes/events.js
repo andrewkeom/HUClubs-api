@@ -67,11 +67,22 @@ router.get("/", async (req, res) => {
 
   const events = await prisma.event.findMany({
     where,
-    include: eventInclude,
+    include: {
+      ...eventInclude,
+      registrations: {
+        where: { userId: req.user.id },
+        select: { id: true },
+      },
+    },
     orderBy: { date: "asc" },
   });
 
-  res.json(events);
+  const result = events.map((event) => {
+    const { registrations, ...details } = event;
+    return { ...details, isRegistered: registrations.length > 0 };
+  });
+
+  res.json(result);
 });
 
 router.get("/:id", async (req, res) => {
@@ -186,6 +197,65 @@ router.delete("/:id", async (req, res) => {
   }
 
   await prisma.event.delete({ where: { id } });
+
+  res.status(204).end();
+});
+
+router.post("/:id/registration", async (req, res) => {
+  const id = readId(req);
+  if (id === null) {
+    return res.status(400).json({ error: "Invalid event ID." });
+  }
+
+  if (req.user.role !== "student") {
+    return res
+      .status(403)
+      .json({ error: "Only students can register for events." });
+  }
+
+  const event = await prisma.event.findUnique({ where: { id } });
+  if (!event) {
+    return res.status(404).json({ error: "Event not found." });
+  }
+
+  if (event.date <= new Date()) {
+    return res
+      .status(400)
+      .json({ error: "You can't register for a past event." });
+  }
+
+  try {
+    const registration = await prisma.registration.create({
+      data: { userId: req.user.id, eventId: id },
+    });
+    res.status(201).json(registration);
+  } catch (err) {
+    if (err.code === "P2002") {
+      return res
+        .status(409)
+        .json({ error: "You are already registered for this event." });
+    }
+    throw err;
+  }
+});
+
+router.delete("/:id/registration", async (req, res) => {
+  const id = readId(req);
+  if (id === null) {
+    return res.status(400).json({ error: "Invalid event ID." });
+  }
+
+  const registration = await prisma.registration.findUnique({
+    where: { userId_eventId: { userId: req.user.id, eventId: id } },
+  });
+
+  if (!registration) {
+    return res
+      .status(404)
+      .json({ error: "You are not registered for this event." });
+  }
+
+  await prisma.registration.delete({ where: { id: registration.id } });
 
   res.status(204).end();
 });
