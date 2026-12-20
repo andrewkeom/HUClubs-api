@@ -1,6 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import auth from "./routes/auth.js";
+import events from "./routes/events.js";
 
 if (!process.env.JWT_SECRET) {
   throw new Error("JWT_SECRET is missing. Add it to your .env file.");
@@ -12,6 +13,7 @@ const PORT = process.env.PORT || 3000;
 app.use(express.json());
 
 app.use("/auth", auth);
+app.use("/events", events);
 
 app.get("/", (req, res) => {
   res.status(200).json({
